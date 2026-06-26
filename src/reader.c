@@ -396,6 +396,18 @@ static microlisp_status read_list(ml_state *s, ml_reader *r, mvalue *out) {
 static microlisp_status read_quote(ml_state *s, ml_reader *r, mvalue *out) {
     size_t start_line = r->line;
     size_t start_column = r->column;
+    /* The `'x` shorthand expands to `(quote x)` -- one nesting level.
+     * Count it against the same limit as read_list, otherwise a
+     * pathological run of quotes (`''''...x`) drives unbounded C-stack
+     * recursion through read_form and overflows the stack, bypassing
+     * the max_read_depth DoS guard. Mirror read_list: check + increment
+     * on entry, decrement on the success path. */
+    if (r->depth >= s->max_read_depth) {
+        ml_set_error(s, r->line, r->column, "nesting depth exceeds limit of %zu",
+                     s->max_read_depth);
+        return MICROLISP_ERR_READ_DEPTH;
+    }
+    r->depth++;
     advance(r); /* consume `'` */
     mvalue form;
     microlisp_status st = read_form(s, r, &form);
@@ -428,6 +440,7 @@ static microlisp_status read_quote(ml_state *s, ml_reader *r, mvalue *out) {
     }
     st = ml_gc_alloc_pair(s, s->sym_quote, inner, out);
     ml_gc_restore(s, sp);
+    r->depth--;
     return st;
 }
 

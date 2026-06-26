@@ -12,6 +12,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Reader no longer overflows the C stack on a long run of quote
+  shorthands.** `read_quote` recursed through `read_form` without
+  touching the `max_read_depth` counter, so input like `''''...x`
+  drove unbounded recursion and SIGSEGV'd -- bypassing the reader's
+  nesting-depth DoS guard that already covers parenthesized lists.
+  Each `'` now counts as one nesting level (it expands to `(quote x)`)
+  and trips `MICROLISP_ERR_READ_DEPTH` past the limit. Regression
+  test added.
+
 ### Removed
 
 ## [0.1.5] - 2026-05-16

@@ -184,6 +184,22 @@ TEST(deep_nesting_rejected) {
     free(buf);
 }
 
+TEST(deep_quote_nesting_rejected) {
+    /* The `'x` shorthand expands to `(quote x)`, one nesting level. A
+     * long run of quotes must trip the same reader depth guard as
+     * nested parens -- before this fix it recursed unbounded through
+     * read_form and overflowed the C stack (SIGSEGV). Default max is
+     * 256; 600 quotes should trip the limit. */
+    size_t depth = 600;
+    char *buf = (char *)malloc(depth + 2);
+    REQUIRE(buf != NULL);
+    memset(buf, '\'', depth);
+    buf[depth] = 'x';
+    buf[depth + 1] = '\0';
+    CHECK(eval_fails_with(buf, MICROLISP_ERR_READ_DEPTH));
+    free(buf);
+}
+
 /* --------------------------------------------------------------------------
  * Arithmetic.
  * -------------------------------------------------------------------------- */
@@ -670,6 +686,7 @@ int main(void) {
     RUN(dotted_pair);
     RUN(unmatched_parens);
     RUN(deep_nesting_rejected);
+    RUN(deep_quote_nesting_rejected);
     RUN(arithmetic_basic);
     RUN(arithmetic_overflow);
     RUN(division_by_zero);
